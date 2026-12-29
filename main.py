@@ -8,4 +8,13 @@ app = FastAPI(
 
 @app.get("/", summary="Hello, server")
 def root():
-    return {"message": "Hello, FastAPI!"}
+    return {
+        "name": "Task API",
+        "version": "1.0",
+        "endpoints": ["/tasks"],
+    }
+
+
+@app.get("/health", summary="Check server health")
+def health():
+    return {"status": "ok"}
