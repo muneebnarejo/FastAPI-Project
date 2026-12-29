@@ -25,6 +25,21 @@ def test_root_and_health():
     assert client.get("/health").json() == {"status": "ok"}
 
 
+def test_openapi_documents_api_error_statuses():
+    paths = client.get("/openapi.json").json()["paths"]
+    expected = {
+        ("/tasks", "post"): {"201", "400"},
+        ("/tasks/{task_id}", "get"): {"200", "400", "404"},
+        ("/tasks/{task_id}", "put"): {"200", "400", "404"},
+        ("/tasks/{task_id}", "delete"): {"204", "400", "404"},
+    }
+
+    for (path, method), statuses in expected.items():
+        responses = paths[path][method]["responses"]
+        assert statuses <= set(responses)
+        assert "422" not in responses
+
+
 def test_read_tasks_and_404():
     response = client.get("/tasks")
     assert response.status_code == 200

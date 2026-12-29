@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -13,6 +14,10 @@ class Task(BaseModel):
     id: int
     title: str
     done: bool
+
+
+class ErrorResponse(BaseModel):
+    error: str
 
 
 class TaskCreate(BaseModel):
@@ -98,6 +103,10 @@ def list_tasks():
     response_model=Task,
     summary="Get one task",
     description="Returns a task by numeric ID, or a 404 JSON error when not found.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid task ID."},
+        404: {"model": ErrorResponse, "description": "Task was not found."},
+    },
 )
 def get_task(task_id: int):
     for task in tasks:
@@ -115,6 +124,7 @@ def get_task(task_id: int):
     status_code=201,
     summary="Create a task",
     description="Creates a task with a trimmed, non-empty title and done=false.",
+    responses={400: {"model": ErrorResponse, "description": "Invalid task body."}},
 )
 def create_task(payload: TaskCreate):
     next_id = max((task.id for task in tasks), default=0) + 1
@@ -128,6 +138,10 @@ def create_task(payload: TaskCreate):
     response_model=Task,
     summary="Update a task",
     description="Updates the title and/or done flag for an existing task.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid or empty update body."},
+        404: {"model": ErrorResponse, "description": "Task was not found."},
+    },
 )
 def update_task(task_id: int, payload: TaskUpdate):
     if payload.title is None and payload.done is None:
@@ -155,6 +169,10 @@ def update_task(task_id: int, payload: TaskUpdate):
     status_code=204,
     summary="Delete a task",
     description="Deletes an existing task and returns an empty 204 response.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid task ID."},
+        404: {"model": ErrorResponse, "description": "Task was not found."},
+    },
 )
 def delete_task(task_id: int):
     for index, task in enumerate(tasks):
@@ -166,3 +184,20 @@ def delete_task(task_id: int):
         status_code=404,
         content={"error": f"Task {task_id} not found"},
     )
+
+
+def custom_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+
+    schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
+    for path in schema["paths"].values():
+        for operation in path.values():
+            if isinstance(operation, dict):
+                operation["responses"].pop("422", None)
+
+    app.openapi_schema = schema
+    return schema
+
+
+app.openapi = custom_openapi
