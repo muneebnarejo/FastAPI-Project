@@ -61,7 +61,11 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     )
 
 
-@app.get("/", summary="Hello, server")
+@app.get(
+    "/",
+    summary="Describe the API",
+    description="Returns the API name, version, and available endpoint prefix.",
+)
 def root():
     return {
         "name": "Task API",
@@ -70,17 +74,31 @@ def root():
     }
 
 
-@app.get("/health", summary="Check server health")
+@app.get(
+    "/health",
+    summary="Check server health",
+    description="Returns OK when the API server is running.",
+)
 def health():
     return {"status": "ok"}
 
 
-@app.get("/tasks", response_model=list[Task], summary="List all tasks")
+@app.get(
+    "/tasks",
+    response_model=list[Task],
+    summary="List all tasks",
+    description="Returns every task currently stored in memory.",
+)
 def list_tasks():
     return tasks
 
 
-@app.get("/tasks/{task_id}", response_model=Task, summary="Get one task")
+@app.get(
+    "/tasks/{task_id}",
+    response_model=Task,
+    summary="Get one task",
+    description="Returns a task by numeric ID, or a 404 JSON error when not found.",
+)
 def get_task(task_id: int):
     for task in tasks:
         if task.id == task_id:
@@ -91,7 +109,13 @@ def get_task(task_id: int):
     )
 
 
-@app.post("/tasks", response_model=Task, status_code=201, summary="Create a task")
+@app.post(
+    "/tasks",
+    response_model=Task,
+    status_code=201,
+    summary="Create a task",
+    description="Creates a task with a trimmed, non-empty title and done=false.",
+)
 def create_task(payload: TaskCreate):
     next_id = max((task.id for task in tasks), default=0) + 1
     task = Task(id=next_id, title=payload.title, done=False)
@@ -99,7 +123,12 @@ def create_task(payload: TaskCreate):
     return task
 
 
-@app.put("/tasks/{task_id}", response_model=Task, summary="Update a task")
+@app.put(
+    "/tasks/{task_id}",
+    response_model=Task,
+    summary="Update a task",
+    description="Updates the title and/or done flag for an existing task.",
+)
 def update_task(task_id: int, payload: TaskUpdate):
     if payload.title is None and payload.done is None:
         return JSONResponse(
@@ -121,7 +150,12 @@ def update_task(task_id: int, payload: TaskUpdate):
     )
 
 
-@app.delete("/tasks/{task_id}", status_code=204, summary="Delete a task")
+@app.delete(
+    "/tasks/{task_id}",
+    status_code=204,
+    summary="Delete a task",
+    description="Deletes an existing task and returns an empty 204 response.",
+)
 def delete_task(task_id: int):
     for index, task in enumerate(tasks):
         if task.id == task_id:
