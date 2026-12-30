@@ -1,8 +1,20 @@
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterator
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, field_validator
+
+DATABASE_PATH = Path(__file__).with_name("tasks.db")
+SEED_TASKS = (
+    "Learn FastAPI",
+    "Build a CRUD API",
+    "Publish to GitHub",
+)
 
 app = FastAPI(
     title="Task API",
@@ -50,6 +62,47 @@ class TaskUpdate(BaseModel):
             raise ValueError("title must not be empty")
         return value
 
+
+@contextmanager
+def database_connection() -> Iterator[sqlite3.Connection]:
+    connection = sqlite3.connect(DATABASE_PATH)
+    connection.row_factory = sqlite3.Row
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def initialize_database() -> None:
+    with database_connection() as connection:
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS tasks (
+                id INTEGER PRIMARY KEY,
+                title TEXT NOT NULL,
+                done BOOLEAN NOT NULL DEFAULT 0
+            )
+            """
+        )
+        task_count = connection.execute(
+            "SELECT COUNT(*) FROM tasks"
+        ).fetchone()[0]
+        if task_count == 0:
+            connection.executemany(
+                "INSERT INTO tasks (title, done) VALUES (?, ?)",
+                ((title, False) for title in SEED_TASKS),
+            )
+
+
+def task_from_row(row: sqlite3.Row) -> Task:
+    return Task(id=row["id"], title=row["title"], done=bool(row["done"]))
+
+
+initialize_database()
 
 tasks: list[Task] = [
     Task(id=1, title="Learn FastAPI", done=False),

@@ -2,4 +2,4 @@ __pycache__/
 .pytest_cache/
 .venv/
 *.py[cod]
-test_main.py
+tasks.db
