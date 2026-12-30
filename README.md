@@ -66,6 +66,12 @@ content-type: application/json
 
 ![Swagger UI showing all Task API endpoints](swagger-ui.png)
 
-## In-memory behavior
+## Explore the database (Stage 4)
 
-Tasks are kept in a Python list. Restarting the server clears every created or changed task and restores the three seed tasks. No database or files are used, so later stages will need persistence.
+Open `tasks.db` in DB Browser for SQLite and run this query in the Execute SQL tab:
+
+```sql
+SELECT * FROM tasks WHERE done = 0;
+```
+
+On a fresh database, it returns the three seeded tasks because each starts with `done = 0`.
