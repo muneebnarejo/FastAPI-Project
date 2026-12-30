@@ -188,10 +188,13 @@ def get_task(task_id: int):
     responses={400: {"model": ErrorResponse, "description": "Invalid task body."}},
 )
 def create_task(payload: TaskCreate):
-    next_id = max((task.id for task in tasks), default=0) + 1
-    task = Task(id=next_id, title=payload.title, done=False)
-    tasks.append(task)
-    return task
+    with database_connection() as connection:
+        cursor = connection.execute(
+            "INSERT INTO tasks (title, done) VALUES (?, ?)",
+            (payload.title, False),
+        )
+        task_id = cursor.lastrowid
+    return Task(id=task_id, title=payload.title, done=False)
 
 
 @app.put(

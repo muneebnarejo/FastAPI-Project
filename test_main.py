@@ -69,6 +69,8 @@ def test_create_validation_and_success():
     response = client.post("/tasks", json={"title": "Buy milk"})
     assert response.status_code == 201
     assert response.json() == {"id": 4, "title": "Buy milk", "done": False}
+    initialize_database()
+    assert client.get("/tasks/4").json() == response.json()
 
 
 def test_update_and_delete():
