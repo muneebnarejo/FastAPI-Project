@@ -104,12 +104,6 @@ def task_from_row(row: sqlite3.Row) -> Task:
 
 initialize_database()
 
-tasks: list[Task] = [
-    Task(id=1, title="Learn FastAPI", done=False),
-    Task(id=2, title="Build a CRUD API", done=False),
-    Task(id=3, title="Publish to GitHub", done=False),
-]
-
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
@@ -214,18 +208,25 @@ def update_task(task_id: int, payload: TaskUpdate):
             content={"error": "At least one of title or done is required"},
         )
 
-    for task in tasks:
-        if task.id == task_id:
-            if payload.title is not None:
-                task.title = payload.title
-            if payload.done is not None:
-                task.done = payload.done
-            return task
+    with database_connection() as connection:
+        row = connection.execute(
+            "SELECT id, title, done FROM tasks WHERE id = ?",
+            (task_id,),
+        ).fetchone()
+        if row is None:
+            return JSONResponse(
+                status_code=404,
+                content={"error": f"Task {task_id} not found"},
+            )
 
-    return JSONResponse(
-        status_code=404,
-        content={"error": f"Task {task_id} not found"},
-    )
+        title = payload.title if payload.title is not None else row["title"]
+        done = payload.done if payload.done is not None else bool(row["done"])
+        connection.execute(
+            "UPDATE tasks SET title = ?, done = ? WHERE id = ?",
+            (title, done, task_id),
+        )
+
+    return Task(id=task_id, title=title, done=done)
 
 
 @app.delete(
@@ -239,10 +240,13 @@ def update_task(task_id: int, payload: TaskUpdate):
     },
 )
 def delete_task(task_id: int):
-    for index, task in enumerate(tasks):
-        if task.id == task_id:
-            tasks.pop(index)
-            return Response(status_code=204)
+    with database_connection() as connection:
+        cursor = connection.execute(
+            "DELETE FROM tasks WHERE id = ?",
+            (task_id,),
+        )
+    if cursor.rowcount:
+        return Response(status_code=204)
 
     return JSONResponse(
         status_code=404,

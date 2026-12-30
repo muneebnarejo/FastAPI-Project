@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main
-from main import SEED_TASKS, Task, app, initialize_database, tasks
+from main import SEED_TASKS, app, initialize_database
 
 client = TestClient(app)
 
@@ -13,11 +13,6 @@ client = TestClient(app)
 def isolate_database(tmp_path, monkeypatch):
     monkeypatch.setattr("main.DATABASE_PATH", tmp_path / "tasks.db")
     initialize_database()
-    tasks[:] = [
-        Task(id=1, title="Learn FastAPI", done=False),
-        Task(id=2, title="Build a CRUD API", done=False),
-        Task(id=3, title="Publish to GitHub", done=False),
-    ]
 
 
 def test_root_and_health():
@@ -81,6 +76,8 @@ def test_update_and_delete():
     response = client.put("/tasks/1", json={"title": "Learn Python"})
     assert response.status_code == 200
     assert response.json() == {"id": 1, "title": "Learn Python", "done": True}
+    initialize_database()
+    assert client.get("/tasks/1").json() == response.json()
 
     assert client.put("/tasks/99", json={"done": True}).status_code == 404
     assert client.put("/tasks/1", json={}).status_code == 400
