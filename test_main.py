@@ -3,6 +3,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
+import main
 from main import SEED_TASKS, Task, app, initialize_database, tasks
 
 client = TestClient(app)
@@ -41,13 +42,20 @@ def test_openapi_documents_api_error_statuses():
 
 
 def test_read_tasks_and_404():
+    with sqlite3.connect(main.DATABASE_PATH) as connection:
+        connection.execute(
+            "UPDATE tasks SET title = ? WHERE id = ?",
+            ("Read from SQLite", 1),
+        )
+
     response = client.get("/tasks")
     assert response.status_code == 200
     assert len(response.json()) == 3
+    assert response.json()[0]["title"] == "Read from SQLite"
 
     response = client.get("/tasks/1")
     assert response.status_code == 200
-    assert response.json()["title"] == "Learn FastAPI"
+    assert response.json()["title"] == "Read from SQLite"
 
     response = client.get("/tasks/99")
     assert response.status_code == 404

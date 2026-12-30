@@ -145,10 +145,14 @@ def health():
     "/tasks",
     response_model=list[Task],
     summary="List all tasks",
-    description="Returns every task currently stored in memory.",
+    description="Returns every task stored in the SQLite database.",
 )
 def list_tasks():
-    return tasks
+    with database_connection() as connection:
+        rows = connection.execute(
+            "SELECT id, title, done FROM tasks ORDER BY id"
+        ).fetchall()
+    return [task_from_row(row) for row in rows]
 
 
 @app.get(
@@ -162,9 +166,13 @@ def list_tasks():
     },
 )
 def get_task(task_id: int):
-    for task in tasks:
-        if task.id == task_id:
-            return task
+    with database_connection() as connection:
+        row = connection.execute(
+            "SELECT id, title, done FROM tasks WHERE id = ?",
+            (task_id,),
+        ).fetchone()
+    if row is not None:
+        return task_from_row(row)
     return JSONResponse(
         status_code=404,
         content={"error": f"Task {task_id} not found"},
